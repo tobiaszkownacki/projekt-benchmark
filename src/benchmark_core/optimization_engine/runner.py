@@ -83,7 +83,7 @@ class StopCondition:
     max_gradient_count: int | None = None
     max_database_reaches: int | None = None
     max_epochs: int | None = None
-    max_steps: int | None = None  # steps = optimizer.step() calls
+    max_steps: int | None = None
 
 
 
@@ -298,10 +298,7 @@ class BenchmarkRunner:
                         stop_reason = StopReason.OPTIMIZER_CONVERGED
                         break
 
-                if stop_reason is not None:
-                    break
 
-                epoch_count += 1
 
                 if epoch_losses:
                     avg_loss = sum(epoch_losses) / len(epoch_losses)
@@ -314,10 +311,14 @@ class BenchmarkRunner:
 
                     if not self.verbose_ipc:
                         print(
-                            f"Epoch {epoch_count}: loss={avg_loss:.4f}, "
+                            f"Epoch {epoch_count+1}: loss={avg_loss:.4f}, "
                             f"acc={accuracy:.2f}%, grads={gradient_count}, "
                             f"db_reaches={database_reaches}"
                         )
+                if stop_reason is not None:
+                    break
+
+                epoch_count += 1
 
                 if self.stop_condition.max_epochs and epoch_count >= self.stop_condition.max_epochs:
                     stop_reason = StopReason.EPOCH_LIMIT
