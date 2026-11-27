@@ -103,9 +103,9 @@ class StopCondition:
         ):
             raise ValueError("At least one stop condition required")
 
-        invalid_conditions = [limit for limit, val in _limits.values() if  val<=0]
+        invalid_conditions = [limit for limit, val in _limits.items() if val is not None and val<=0]
         if invalid_conditions:
-            raise ValueError("Condition requierements needs to be greater than 0")
+            raise ValueError("Condition requirements needs to be greater than 0")
 
 
 
