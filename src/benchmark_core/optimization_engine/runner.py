@@ -200,6 +200,7 @@ class BenchmarkRunner:
             optimizer_class=optimizer_class,
             optimizer_config=optimizer_config,
             verbose_ipc=self.verbose_ipc,
+            random_seed=self.random_seed
         )
 
         log = Log(
