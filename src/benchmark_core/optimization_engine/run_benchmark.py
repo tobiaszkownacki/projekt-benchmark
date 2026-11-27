@@ -39,7 +39,7 @@ def main():
         help="Model architecture(s) to use (default: ['light'])",
     )
     parser.add_argument("--optimizer", nargs="+", help="Path to custom optimizer file or builtin name")
-    parser.add_argument("--max-gradients", type=int, default=5000)
+    parser.add_argument("--max-gradients", type=int, default=None)
     parser.add_argument("--max-db-reaches", type=int, default=None)
     parser.add_argument("--max-epochs", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=32)
