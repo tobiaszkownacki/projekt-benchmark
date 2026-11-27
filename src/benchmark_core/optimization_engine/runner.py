@@ -85,19 +85,21 @@ class StopCondition:
     max_epochs: int | None = None
     max_steps: int | None = None  # steps = optimizer.step() calls
 
-    _limits = {
-        "max_gradient_count": max_gradient_count,
-        "max_database_reaches": max_database_reaches,
-        "max_epochs": max_epochs,
-        "max_steps": max_steps
-    }
+
 
     def __post_init__(self):
+
+        _limits = {
+            "max_gradient_count": self.max_gradient_count,
+            "max_database_reaches": self.max_database_reaches,
+            "max_epochs": self.max_epochs,
+            "max_steps": self.max_steps
+        }
 
 
         if all(
             v is None
-            for v in self._limits.values()
+            for v in _limits.values()
         ):
             raise ValueError("At least one stop condition required")
 
