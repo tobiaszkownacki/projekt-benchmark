@@ -2,7 +2,6 @@ import importlib.util
 import multiprocessing as mp
 import traceback
 
-import cupy.random
 import numpy as np
 from multiprocessing.connection import Connection
 
@@ -41,7 +40,11 @@ def optimizer_worker(
     try:
         torch.manual_seed(random_seed)
         np.random.seed(random_seed)
-        cupy.random.seed(random_seed)
+        try:
+            import cupy
+            cupy.random.seed(random_seed)
+        except ImportError:
+            pass
         if isinstance(optimizer_class, str):
             optimizer_class = load_custom_optimizer(optimizer_class)
         output_type = optimizer_class.get_output_type()
