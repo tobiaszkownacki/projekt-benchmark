@@ -14,6 +14,7 @@ or with comparison and plotting:
 
 import argparse
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from benchmark_core.datasets import DATA_SETS
@@ -42,6 +43,7 @@ def main():
     parser.add_argument("--max-gradients", type=int, default=None)
     parser.add_argument("--max-db-reaches", type=int, default=None)
     parser.add_argument("--max-epochs", type=int, default=None)
+    parser.add_argument("--max-steps",type=int,default=None)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -77,9 +79,11 @@ def main():
         max_gradient_count=args.max_gradients,
         max_database_reaches=args.max_db_reaches,
         max_epochs=args.max_epochs,
+        max_steps=args.max_steps,
     )
 
     all_results = {}
+    run_timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
 
     for current_model in args.model:
         runner = BenchmarkRunner(
@@ -90,6 +94,7 @@ def main():
             random_seed=args.seed,
             report_dir=report_dir,
             verbose_ipc=args.verbose_ipc,
+            run_timestamp=run_timestamp,
         )
 
         model_results = runner.compare(optimizers)

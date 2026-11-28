@@ -11,6 +11,8 @@ TODO: 5. Plotting
 
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -107,6 +109,16 @@ class StopCondition:
         if invalid_conditions:
             raise ValueError("Condition requirements needs to be greater than 0")
 
+        # max_gradient_count can stop only gradient based optimizers therefore 
+        # in case user provide both types of optimizers one limit that can stop both types of optimizers
+        # needs to be provided
+        if all(v is None for v in (self.max_database_reaches, self.max_epochs, self.max_steps)):
+            raise ValueError(
+                "max_gradient_count alone does not stop gradient-free optimizers (they use 0 gradients). "
+                "Also set max_database_reaches, max_epochs or max_steps "
+                "(CLI: --max-db-reaches, --max-epochs or --max-steps)."
+            )
+
 
 
 class BenchmarkRunner:
@@ -132,6 +144,7 @@ class BenchmarkRunner:
         device: str | None = None,
         report_dir: str = "reports",
         verbose_ipc: bool = False,
+        run_timestamp: str | None = None,
     ):
         if dataset_name not in DATA_SETS:
             raise ValueError(f"Unknown dataset: {dataset_name}. Registered: {sorted(DATA_SETS)}")
@@ -146,6 +159,7 @@ class BenchmarkRunner:
         self.random_seed = random_seed
         self.log_interval = log_interval
         self.verbose_ipc = verbose_ipc
+        self.run_timestamp = run_timestamp or datetime.now().strftime("%Y%m%d-%H%M%S")
 
         self.report_dir: str = report_dir
         # Set device
@@ -215,7 +229,10 @@ class BenchmarkRunner:
         )
 
         log = Log(
-            output_file=f"benchmark-{name}-{self.dataset_name}.csv",
+            output_file=(
+                f"benchmark-{Path(name).stem}-{self.model_name}-{self.dataset_name}"
+                f"-seed{self.random_seed}-{self.run_timestamp}.csv"
+            ),
             base_dir=self.report_dir,
         )
 
