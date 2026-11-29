@@ -1,6 +1,8 @@
 import importlib.util
 import multiprocessing as mp
 import traceback
+
+import numpy as np
 from multiprocessing.connection import Connection
 
 import torch
@@ -19,11 +21,7 @@ def load_custom_optimizer(path: str):
     spec.loader.exec_module(module)
     for name in dir(module):
         obj = getattr(module, name)
-        if (
-            isinstance(obj, type)
-            and hasattr(obj, "step")
-            and name not in ("BenchmarkOptimizer", "NumpyBenchmarkOptimizer", "CupyBenchmarkOptimizer")
-        ):
+        if isinstance(obj, type) and hasattr(obj, "step") and obj.__module__ == module.__name__:
             return obj
     raise ValueError(f"No optimizer class found in {path}")
 
@@ -33,8 +31,16 @@ def optimizer_worker(
     shared: dict,
     optimizer_class: type[BenchmarkableOptimizer] | str,
     optimizer_config: dict,
+    random_seed: int
 ):
     try:
+        torch.manual_seed(random_seed)
+        np.random.seed(random_seed)
+        try:
+            import cupy
+            cupy.random.seed(random_seed)
+        except ImportError:
+            pass
         if isinstance(optimizer_class, str):
             optimizer_class = load_custom_optimizer(optimizer_class)
         output_type = optimizer_class.get_output_type()
@@ -70,6 +76,7 @@ def create_ipc_worker(
     param_count: int,
     optimizer_class: type[BenchmarkableOptimizer] | str,
     optimizer_config: dict,
+    random_seed: int,
     verbose_ipc: bool = False,
 ):
     raw_shared = {
@@ -88,7 +95,7 @@ def create_ipc_worker(
 
     opt_process = ctx.Process(
         target=optimizer_worker,
-        args=(child_opt, shared, optimizer_class, optimizer_config),
+        args=(child_opt, shared, optimizer_class, optimizer_config,random_seed),
         name="optimizer",
     )
     return shared, parent_opt, child_opt, opt_process

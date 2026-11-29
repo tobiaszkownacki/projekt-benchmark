@@ -11,6 +11,8 @@ TODO: 5. Plotting
 
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -83,19 +85,40 @@ class StopCondition:
     max_gradient_count: int | None = None
     max_database_reaches: int | None = None
     max_epochs: int | None = None
-    max_steps: int | None = None  # steps = optimizer.step() calls
+    max_steps: int | None = None
+
+
 
     def __post_init__(self):
+
+        _limits = {
+            "max_gradient_count": self.max_gradient_count,
+            "max_database_reaches": self.max_database_reaches,
+            "max_epochs": self.max_epochs,
+            "max_steps": self.max_steps
+        }
+
+
         if all(
             v is None
-            for v in [
-                self.max_gradient_count,
-                self.max_database_reaches,
-                self.max_epochs,
-                self.max_steps,
-            ]
+            for v in _limits.values()
         ):
             raise ValueError("At least one stop condition required")
+
+        invalid_conditions = [limit for limit, val in _limits.items() if val is not None and val<=0]
+        if invalid_conditions:
+            raise ValueError("Condition requirements needs to be greater than 0")
+
+        # max_gradient_count can stop only gradient based optimizers therefore 
+        # in case user provide both types of optimizers one limit that can stop both types of optimizers
+        # needs to be provided
+        if all(v is None for v in (self.max_database_reaches, self.max_epochs, self.max_steps)):
+            raise ValueError(
+                "max_gradient_count alone does not stop gradient-free optimizers (they use 0 gradients). "
+                "Also set max_database_reaches, max_epochs or max_steps "
+                "(CLI: --max-db-reaches, --max-epochs or --max-steps)."
+            )
+
 
 
 class BenchmarkRunner:
@@ -121,6 +144,7 @@ class BenchmarkRunner:
         device: str | None = None,
         report_dir: str = "reports",
         verbose_ipc: bool = False,
+        run_timestamp: str | None = None,
     ):
         if dataset_name not in DATA_SETS:
             raise ValueError(f"Unknown dataset: {dataset_name}. Registered: {sorted(DATA_SETS)}")
@@ -135,6 +159,7 @@ class BenchmarkRunner:
         self.random_seed = random_seed
         self.log_interval = log_interval
         self.verbose_ipc = verbose_ipc
+        self.run_timestamp = run_timestamp or datetime.now().strftime("%Y%m%d-%H%M%S")
 
         self.report_dir: str = report_dir
         # Set device
@@ -200,10 +225,14 @@ class BenchmarkRunner:
             optimizer_class=optimizer_class,
             optimizer_config=optimizer_config,
             verbose_ipc=self.verbose_ipc,
+            random_seed=self.random_seed
         )
 
         log = Log(
-            output_file=f"benchmark-{name}-{self.dataset_name}.csv",
+            output_file=(
+                f"benchmark-{Path(name).stem}-{self.model_name}-{self.dataset_name}"
+                f"-seed{self.random_seed}-{self.run_timestamp}.csv"
+            ),
             base_dir=self.report_dir,
         )
 
@@ -286,10 +315,7 @@ class BenchmarkRunner:
                         stop_reason = StopReason.OPTIMIZER_CONVERGED
                         break
 
-                if stop_reason is not None:
-                    break
 
-                epoch_count += 1
 
                 if epoch_losses:
                     avg_loss = sum(epoch_losses) / len(epoch_losses)
@@ -302,10 +328,14 @@ class BenchmarkRunner:
 
                     if not self.verbose_ipc:
                         print(
-                            f"Epoch {epoch_count}: loss={avg_loss:.4f}, "
+                            f"Epoch {epoch_count+1}: loss={avg_loss:.4f}, "
                             f"acc={accuracy:.2f}%, grads={gradient_count}, "
                             f"db_reaches={database_reaches}"
                         )
+                if stop_reason is not None:
+                    break
+
+                epoch_count += 1
 
                 if self.stop_condition.max_epochs and epoch_count >= self.stop_condition.max_epochs:
                     stop_reason = StopReason.EPOCH_LIMIT
